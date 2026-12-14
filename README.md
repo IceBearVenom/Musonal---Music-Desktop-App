@@ -1,6 +1,20 @@
 # Musonal
 
-**Musonal** is a desktop music player application designed to provide a simple and intuitive way to enjoy music. Built with modern web technologies and powered by Tauri, it combines a responsive React interface with the lightweight performance of a native desktop application.
+**Musonal** is a lightweight desktop music player built with Tauri, React, and Python. It combines a modern desktop interface with a Python-powered backend for music discovery, audio streaming, and playback management.
+
+---
+
+## Download
+
+Get the latest version of Musonal from the GitHub Releases page.
+
+<kbd>Windows</kbd>
+
+[**Download Musonal →**](https://github.com/IceBearVenom/Musonal---Music-Desktop-App/releases/latest)
+
+1. Download the latest installer.
+2. Run the installer.
+3. Launch Musonal and enjoy your music.
 
 ---
 
@@ -14,11 +28,14 @@
 
 ## Features
 
-- **Desktop Application** — Built with Tauri for a native desktop experience.
-- **Modern Interface** — Clean and responsive UI built with React.
-- **Music Player** — A dedicated interface for enjoying your music.
-- **Lightweight** — Uses Tauri to keep the desktop application efficient.
-- **Icon Library** — Uses Lucide React for consistent interface icons.
+- **Music Discovery** — Search for songs through YouTube Music.
+- **Audio Streaming** — Resolve audio stream URLs using yt-dlp.
+- **Playback Queue** — Manage and organize your upcoming tracks.
+- **Shuffle & Repeat** — Shuffle playback or repeat tracks and queues.
+- **Playback Navigation** — Move between previous and next tracks.
+- **Automatic Recommendations** — Discover related tracks and extend your queue.
+- **Floating Desktop Interface** — Compact desktop interface.
+- **Native Desktop Experience** — Powered by Tauri.
 
 ---
 
@@ -26,73 +43,112 @@
 
 | Technology | Purpose |
 |---|---|
-| [React 19](https://react.dev/) | UI development |
-| [TypeScript](https://www.typescriptlang.org/) | Type safety |
-| [Tauri 2](https://tauri.app/) | Desktop application framework |
-| [Vite](https://vite.dev/) | Development server and build tool |
-| [Tailwind CSS 4](https://tailwindcss.com/) | Styling |
-| [Lucide React](https://lucide.dev/) | Icons |
+| React 19 | Frontend UI |
+| TypeScript | Type safety |
+| Tailwind CSS 4 | Styling |
+| Vite | Frontend tooling |
+| Tauri 2 | Desktop framework |
+| Rust | Native desktop integration |
+| Python 3.12+ | Backend |
+| FastAPI | Backend API |
+| Uvicorn | ASGI server |
+| yt-dlp | Audio stream resolution |
+| ytmusicapi | YouTube Music integration |
+| PyInstaller | Backend packaging |
+| uv | Python dependency management |
 
 ---
 
 ## Getting Started
 
-### Prerequisites
+Want to contribute or build Musonal from source? Follow the instructions below.
 
-Make sure you have the following installed:
+### Prerequisites
 
 - [Node.js](https://nodejs.org/)
 - [npm](https://www.npmjs.com/)
 - [Rust](https://www.rust-lang.org/)
+- [Python 3.12+](https://www.python.org/)
+- [uv](https://docs.astral.sh/uv/)
 - [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
 
-### Installation
+### Clone the Repository
 
-1. Clone the repository:
+```bash
+git clone https://github.com/IceBearVenom/Musonal---Music-Desktop-App.git
 
-   ```bash
-   git clone https://github.com/IceBearVenom/Musonal---Music-Desktop-App.git
-   ```
+cd Musonal---Music-Desktop-App
+```
 
-2. Navigate to the project directory:
+### Install Frontend Dependencies
 
-   ```bash
-   cd Musonal---Music-Desktop-App
-   ```
+```bash
+npm install
+```
 
-3. Install dependencies:
+### Install Backend Dependencies
 
-   ```bash
-   npm install
-   ```
+```bash
+cd Backend
 
-### Development
+uv sync
+```
 
-Start the desktop application in development mode:
+---
+
+## Development
+
+### Run the Backend
+
+From the `Backend` directory:
+
+```bash
+uv run app/app.py
+```
+
+Backend API:
+
+```text
+http://127.0.0.1:5757
+```
+
+### Run the Desktop Application
+
+From the project root:
 
 ```bash
 npm run tauri dev
 ```
 
-### Build
+---
 
-Build the application for production:
+## Production Build
+
+Musonal uses PyInstaller to package the Python backend into an executable, which is integrated into the Tauri application as a sidecar.
+
+### Build the Backend
+
+Open PowerShell inside the `Backend` directory:
+
+```powershell
+.\build.ps1
+```
+
+### Build the Desktop Application
+
+Return to the project root:
+
+```powershell
+cd ..
+```
+
+Run the Tauri production build:
 
 ```bash
 npm run tauri build
 ```
 
-The generated application bundles can be found in the Tauri build output directory.
-
----
-
-## Usage
-
-<!-- TODO: Add application usage instructions -->
-
-1. [Placeholder]
-2. [Placeholder]
-3. [Placeholder]
+The generated installers and application bundles will be available in the Tauri build output directory.
 
 ---
 
@@ -100,27 +156,48 @@ The generated application bundles can be found in the Tauri build output directo
 
 ```text
 Musonal/
-├── public/             # Static assets
-├── src/                # React frontend source
-├── src-tauri/          # Tauri backend and configuration
-├── index.html          # Application entry point
-├── package.json        # Project dependencies and scripts
-├── tsconfig.json       # TypeScript configuration
-└── vite.config.ts      # Vite configuration
+│
+├── Backend/
+│   ├── app/                # Python backend source
+│   ├── build/              # PyInstaller build files
+│   ├── dist/               # Backend executable
+│   ├── backend.spec        # PyInstaller configuration
+│   ├── build.ps1           # Backend build script
+│   ├── pyproject.toml      # Python project configuration
+│   └── uv.lock             # Dependency lockfile
+│
+├── public/                 # Static assets
+│
+├── src/                    # React frontend
+│
+├── src-tauri/              # Tauri desktop application
+│   ├── binaries/            # Sidecar binaries
+│   ├── capabilities/
+│   ├── icons/
+│   ├── src/                 # Rust source
+│   ├── Cargo.toml
+│   └── tauri.conf.json
+│
+├── index.html
+├── package.json
+├── package-lock.json
+├── tsconfig.json
+└── vite.config.ts
 ```
 
 ---
 
 ## Contributing
 
-Contributions, suggestions, and feedback are welcome.
+Contributions, suggestions, and feedback are welcome!
 
 If you would like to contribute:
 
-1. Fork the repository.
+1. Fork this repository.
 2. Create a new branch.
-3. Commit your changes.
-4. Open a pull request.
+3. Make your changes.
+4. Commit and push your changes.
+5. Open a pull request.
 
 ---
 
@@ -131,3 +208,4 @@ This project is currently not distributed under a specified open-source license.
 ---
 
 **Developed by [IceBearVenom](https://github.com/IceBearVenom)**
+
