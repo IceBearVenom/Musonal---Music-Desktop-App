@@ -1,6 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 uv run pyinstaller --noconfirm --onefile --name backend `
+  --paths . `
   --collect-all ytmusicapi --collect-all yt_dlp --collect-submodules uvicorn `
   app/app.py
 

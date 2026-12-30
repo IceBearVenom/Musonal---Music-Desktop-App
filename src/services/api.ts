@@ -23,13 +23,29 @@ export type QueueState = {
 // next/prev/play/jump: `streamUrl` is null when playback should stop
 export type QueueResponse = QueueState & { streamUrl: string | null };
 
-async function req<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function req<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  signal?: AbortSignal
+): Promise<T> {
   const r = await fetch(`${API}${path}`, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
-  if (!r.ok) throw new Error(`${method} ${path} failed (${r.status})`);
+  if (!r.ok) throw new ApiError(`${method} ${path} failed (${r.status})`, r.status);
   return r.json() as Promise<T>;
 }
 
@@ -44,17 +60,21 @@ const qs = (o: Record<string, boolean | undefined>) => {
 
 export async function searchTracks(q: string, signal?: AbortSignal): Promise<Track[]> {
   const r = await fetch(`${API}/search?q=${encodeURIComponent(q)}`, { signal });
-  if (!r.ok) throw new Error("search failed");
+  if (!r.ok) throw new ApiError("search failed", r.status);
   return r.json();
 }
 
-export async function getStream(id: string, fresh = false): Promise<{ url: string }> {
-  return req(`/stream/${id}${qs({ fresh: fresh || undefined })}`);
+export async function getStream(
+  id: string,
+  fresh = false,
+  signal?: AbortSignal
+): Promise<{ url: string }> {
+  return req(`/stream/${id}${qs({ fresh: fresh || undefined })}`, "GET", undefined, signal);
 }
 
 // ---- queue ----
 
-export const getQueue = () => req<QueueState>("/queue");
+export const getQueue = (signal?: AbortSignal) => req<QueueState>("/queue", "GET", undefined, signal);
 
 export const queuePlay = (
   tracks: Track | Track[],
