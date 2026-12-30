@@ -23,11 +23,13 @@ from app.core.config import (
     PORT,
 )
 from app.core.lifecycle import watch_stdin_if_requested
+from app.db.session import init_db
 from app.routes import api_router
 from app.services.stream import StreamResolutionError
 
 
 def create_app() -> FastAPI:
+    init_db()
     application = FastAPI(title="Musonal Backend")
     application.add_middleware(
         CORSMiddleware,

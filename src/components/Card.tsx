@@ -107,7 +107,12 @@ export default function Card() {
     };
 
     // refetch a fresh stream URL with automatic retries + backoff, resuming from the same spot
-    const refetchStream = async (id: number, resumeAt: number, existingSignal?: AbortSignal) => {
+    const refetchStream = async (
+        id: number,
+        resumeAt: number,
+        existingSignal?: AbortSignal,
+        statusLabel = "Retrying…"
+    ) => {
         const a = audioRef.current;
         const currentTrack = trackRef.current;
         if (!a || !currentTrack || id !== reqId.current) return;
@@ -115,12 +120,13 @@ export default function Card() {
 
         recoveringId.current = id;
         const signal = existingSignal ?? resetAbort();
-        setError("Retrying…");
+        setError(statusLabel);
 
         try {
             for (const delay of RETRY_DELAYS_MS) {
                 if (id !== reqId.current || signal.aborted) return;
                 try {
+                    if (delay > 0) setError("Retrying…");
                     await sleep(delay, signal);
                     const { url } = await getStream(currentTrack.id, true, signal);
                     if (id !== reqId.current || signal.aborted) return;
@@ -213,6 +219,33 @@ export default function Card() {
         }
     };
 
+    // restore last played track & queue when the app opens (waits briefly if backend is still booting)
+    useEffect(() => {
+        const ctrl = new AbortController();
+        const restoreLastQueue = async () => {
+            for (let attempt = 0; attempt < 30; attempt++) {
+                if (ctrl.signal.aborted || reqId.current !== 0) return;
+                try {
+                    const state = await getQueue(ctrl.signal);
+                    if (ctrl.signal.aborted || reqId.current !== 0) return;
+                    trackRef.current = state.currentItem;
+                    setQueue(state);
+                    setTime({ cur: 0, dur: state.currentItem?.duration ?? 0 });
+                    return;
+                } catch {
+                    if (ctrl.signal.aborted || reqId.current !== 0) return;
+                    try {
+                        await sleep(500, ctrl.signal);
+                    } catch {
+                        return;
+                    }
+                }
+            }
+        };
+        void restoreLastQueue();
+        return () => ctrl.abort();
+    }, []);
+
     // track picked in the search window -> fresh queue + related songs
     useEffect(() => {
         const unlisten = listen<Track>("track:play", (e) => {
@@ -271,7 +304,8 @@ export default function Card() {
         if (!a) return;
         if (!track) return void next(); // stopped at the end of the queue -> start it again
         if (error || a.error || !a.getAttribute("src")) {
-            void refetchStream(reqId.current, lastTimeRef.current);
+            const label = !error && !a.error && !a.getAttribute("src") ? "Loading…" : "Retrying…";
+            void refetchStream(reqId.current, lastTimeRef.current, undefined, label);
             return;
         }
         if (a.paused) {
@@ -288,8 +322,12 @@ export default function Card() {
         if (!a || !time.dur) return;
         const r = e.currentTarget.getBoundingClientRect();
         const target = ((e.clientX - r.left) / r.width) * time.dur;
-        a.currentTime = target;
         lastTimeRef.current = target;
+        if (a.getAttribute("src")) {
+            a.currentTime = target;
+        } else {
+            setTime((t) => ({ ...t, cur: target }));
+        }
     };
 
     // scroll over the card to change volume

@@ -169,3 +169,24 @@ class PlayQueue:
             self.played.add(cur.queue_item_id)
         else:
             self.items, self.index = [], None
+
+    def restore(
+        self,
+        items: list[QueueItem],
+        current_index: int | None,
+        repeat_mode: RepeatMode,
+        shuffle: bool,
+        auto_related: bool,
+    ) -> None:
+        """Hydrate queue state loaded from persistent storage."""
+        self.items = list(items)
+        self.index = (
+            current_index
+            if current_index is not None and 0 <= current_index < len(self.items)
+            else None
+        )
+        self.repeat = repeat_mode
+        self.shuffle = shuffle
+        self.auto_related = auto_related
+        self.history.clear()
+        self.played = {self.current.queue_item_id} if self.current is not None else set()

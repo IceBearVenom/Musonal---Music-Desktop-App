@@ -1,19 +1,61 @@
+import logging
 import threading
 
+from sqlalchemy.orm import Session, sessionmaker
+
 from app.core.config import RELATED_BATCH
+from app.db.repository import load_queue_state, save_queue_state
+from app.db.session import SessionLocal, init_db
 from app.schemas.queue import QueueItem, QueueResponse, QueueSettings, QueueState
 from app.schemas.track import Track
 from app.services.play_queue import PlayQueue
 from app.services.stream import resolve_stream
 from app.services.ytmusic import related_tracks
 
+logger = logging.getLogger(__name__)
+
 
 class QueueService:
-    """Thread-safe coordinator around PlayQueue; keeps slow I/O outside the lock."""
+    """Thread-safe coordinator around PlayQueue with SQLite persistence; keeps slow I/O off-lock."""
 
-    def __init__(self, queue: PlayQueue | None = None) -> None:
+    def __init__(
+        self,
+        queue: PlayQueue | None = None,
+        session_factory: sessionmaker[Session] | None = SessionLocal,
+        load_persisted: bool = True,
+    ) -> None:
         self._queue = queue or PlayQueue()
         self._lock = threading.RLock()
+        self._session_factory = session_factory
+        if load_persisted and self._session_factory is not None:
+            self.load_from_db()
+
+    def load_from_db(self) -> None:
+        if self._session_factory is None:
+            return
+        try:
+            init_db(self._session_factory.kw.get("bind"))
+            saved = load_queue_state(self._session_factory)
+            if saved is None:
+                return
+            with self._lock:
+                self._queue.restore(
+                    items=saved.items,
+                    current_index=saved.current_index,
+                    repeat_mode=saved.repeat_mode,
+                    shuffle=saved.shuffle,
+                    auto_related=saved.auto_related,
+                )
+        except Exception:
+            logger.exception("Failed to load persisted queue state")
+
+    def _persist_locked(self, snap: dict) -> None:
+        if self._session_factory is None:
+            return
+        try:
+            save_queue_state(snap, self._session_factory)
+        except Exception:
+            logger.exception("Failed to save queue state")
 
     @staticmethod
     def _respond(item: QueueItem | None, snap: dict, fresh: bool = False) -> QueueResponse:
@@ -58,12 +100,15 @@ class QueueService:
         with self._lock:
             item = self._queue.play(queue_tracks, replace)
             snap = self._queue.snapshot()
+            self._persist_locked(snap)
         return self._respond(item, snap, fresh)
 
     def add(self, track: Track, play_next: bool = False) -> QueueState:
         with self._lock:
             self._queue.add(track, play_next)
-            return QueueState(**self._queue.snapshot())
+            snap = self._queue.snapshot()
+            self._persist_locked(snap)
+            return QueueState(**snap)
 
     def next_track(self, fresh: bool = False) -> QueueResponse:
         anchors: list[str] = []
@@ -78,6 +123,8 @@ class QueueService:
                 known = {it.id for it in self._queue.items}
                 ended_id = self._queue.current.queue_item_id if self._queue.current else None
             snap = self._queue.snapshot()
+            if not anchors:
+                self._persist_locked(snap)
 
         if anchors:
             found = self._fetch_related(anchors, known)  # slow ytmusicapi calls, outside the lock
@@ -90,6 +137,7 @@ class QueueService:
                 else:
                     item = self._queue.current  # queue changed while fetching: leave it alone
                 snap = self._queue.snapshot()
+                self._persist_locked(snap)
 
         return self._respond(item, snap, fresh)
 
@@ -97,23 +145,29 @@ class QueueService:
         with self._lock:
             item = self._queue.back()
             snap = self._queue.snapshot()
+            self._persist_locked(snap)
         return self._respond(item, snap, fresh)
 
     def jump(self, queue_item_id: str, fresh: bool = False) -> QueueResponse:
         with self._lock:
             item = self._queue.jump(queue_item_id)
             snap = self._queue.snapshot()
+            self._persist_locked(snap)
         return self._respond(item, snap, fresh)
 
     def remove(self, queue_item_id: str) -> QueueState:
         with self._lock:
             self._queue.remove(queue_item_id)
-            return QueueState(**self._queue.snapshot())
+            snap = self._queue.snapshot()
+            self._persist_locked(snap)
+            return QueueState(**snap)
 
     def clear(self, keep_current: bool = True) -> QueueState:
         with self._lock:
             self._queue.clear(keep_current)
-            return QueueState(**self._queue.snapshot())
+            snap = self._queue.snapshot()
+            self._persist_locked(snap)
+            return QueueState(**snap)
 
     def update_settings(self, settings: QueueSettings) -> QueueState:
         with self._lock:
@@ -128,7 +182,9 @@ class QueueService:
                         {self._queue.current.queue_item_id} if self._queue.current else set()
                     )
                 self._queue.shuffle = settings.shuffle
-            return QueueState(**self._queue.snapshot())
+            snap = self._queue.snapshot()
+            self._persist_locked(snap)
+            return QueueState(**snap)
 
 
 queue_service = QueueService()

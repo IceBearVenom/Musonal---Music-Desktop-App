@@ -30,6 +30,10 @@ venv/
 env/
 Backend/build/
 Backend/dist/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
 *.egg-info/
 .eggs/
 *.manifest
